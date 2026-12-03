@@ -51,6 +51,7 @@ func writeTitle(b *strings.Builder, title string, x, y float64, pal theme.Palett
 
 // SVG renders a laid-out graph to an SVG document.
 func SVG(res *layout.Result, opts Options) ([]byte, error) {
+	res = res.Flowchart()
 	pal := theme.Resolve(opts.Theme, opts.Palette)
 	pad := opts.Padding
 	titleH := svgutil.TitleHeight(opts.Title, opts.FontSize)
@@ -150,9 +151,8 @@ func writeEdge(b *strings.Builder, e *domain.Edge, pal theme.Palette, curved boo
 	b.WriteByte('\n')
 
 	if e.Label != "" {
-		// Layout anchors the label on the routed path and staggers labels
-		// of parallel edges so they never paint over each other. LabelPos is
-		// the baseline of the last line, so a multi-line label grows upward.
+		// Layout centers the background on the route and stores the last
+		// line's baseline in LabelPos.
 		midX, midY := e.LabelPos.X, e.LabelPos.Y
 		lines := svgutil.SplitLines(e.Label)
 		tw := 0.0

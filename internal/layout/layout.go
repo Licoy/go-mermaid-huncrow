@@ -31,6 +31,8 @@ type Result struct {
 	Graph  *domain.Graph
 	Width  float64
 	Height float64
+
+	flowchart flowchartLayout
 }
 
 // Compute lays out g in place and returns the result. The input graph's nodes
@@ -54,10 +56,16 @@ func Compute(g *domain.Graph, opts Options) (*Result, error) {
 	separateParallel(g)
 	spreadPorts(g, vertical)
 	placeLabels(g, vertical, opts)
-	normalizeOrigin(g, opts)
+	origin := normalizeOrigin(g, opts)
 
 	w, h := bounds(g, opts)
-	return &Result{Graph: g, Width: w, Height: h}, nil
+	return &Result{
+		Graph: g, Width: w, Height: h,
+		flowchart: flowchartLayout{
+			layers: lg.layers, chains: lg.chains, reversed: reversed,
+			opts: opts, totalPrimary: totalPrimary, origin: origin,
+		},
+	}, nil
 }
 
 // parallelSep is the perpendicular distance between edges that join the same
@@ -243,7 +251,7 @@ func staggerLabels(es []*domain.Edge, vertical bool, face svgutil.Face, fontSize
 // box has a negative coordinate. Parallel-edge offsets and wide labels can
 // push content past the left or top edge; without this the renderer would
 // clip them.
-func normalizeOrigin(g *domain.Graph, opts Options) {
+func normalizeOrigin(g *domain.Graph, opts Options) domain.Point {
 	minX, minY := 0.0, 0.0
 	for _, n := range g.Nodes {
 		minX, minY = math.Min(minX, n.Pos.X), math.Min(minY, n.Pos.Y)
@@ -257,7 +265,7 @@ func normalizeOrigin(g *domain.Graph, opts Options) {
 		}
 	}
 	if minX == 0 && minY == 0 {
-		return
+		return domain.Point{}
 	}
 	dx, dy := -minX, -minY
 	for _, n := range g.Nodes {
@@ -272,6 +280,7 @@ func normalizeOrigin(g *domain.Graph, opts Options) {
 		e.LabelPos.X += dx
 		e.LabelPos.Y += dy
 	}
+	return domain.Point{X: dx, Y: dy}
 }
 
 // spreadPorts fans out the attach points of edges that meet a node on the same
