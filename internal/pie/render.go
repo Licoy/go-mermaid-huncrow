@@ -1,6 +1,7 @@
 package pie
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -12,6 +13,7 @@ import (
 // RenderOptions controls pie chart appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -37,7 +39,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	const r = 120.0
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
@@ -78,7 +80,7 @@ func writeSlices(b *strings.Builder, d *Diagram, total, cx, cy, r float64, pal t
 	angle := -math.Pi / 2 // start at the top
 	for i, s := range d.Slices {
 		sweep := s.Value / total * 2 * math.Pi
-		color := sliceColors[i%len(sliceColors)]
+		color := pal.SeriesColor(i, sliceColors[i%len(sliceColors)])
 		if len(d.Slices) == 1 || sweep >= 2*math.Pi {
 			fmt.Fprintf(b, `  <circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s"/>`,
 				svgutil.Num(cx), svgutil.Num(cy), svgutil.Num(r), color, pal.Background)
@@ -104,7 +106,7 @@ func writeLegend(b *strings.Builder, d *Diagram, total, x, y float64, o RenderOp
 	row := o.FontSize + 8
 	for i, s := range d.Slices {
 		cy := y + float64(i)*row
-		color := sliceColors[i%len(sliceColors)]
+		color := pal.SeriesColor(i, sliceColors[i%len(sliceColors)])
 		fmt.Fprintf(b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>`,
 			svgutil.Num(x), svgutil.Num(cy), svgutil.Num(o.FontSize), svgutil.Num(o.FontSize), color)
 		b.WriteByte('\n')
@@ -114,7 +116,7 @@ func writeLegend(b *strings.Builder, d *Diagram, total, x, y float64, o RenderOp
 		}
 		label := fmt.Sprintf("%s: %s (%.1f%%)", s.Label, trimNum(s.Value), pct)
 		fmt.Fprintf(b, `  <text x="%s" y="%s" fill="%s">%s</text>`,
-			svgutil.Num(x+o.FontSize+6), svgutil.Num(cy+o.FontSize*0.85), pal.Text, svgutil.Esc(label))
+			svgutil.Num(x+o.FontSize+6), svgutil.Num(cy+o.FontSize*0.85), cmp.Or(pal.TextMuted, pal.Text), svgutil.Esc(label))
 		b.WriteByte('\n')
 	}
 }

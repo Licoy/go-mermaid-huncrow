@@ -1,12 +1,14 @@
 package mermaid
 
 import (
+	"slices"
+
 	"github.com/zkrebbekx/go-mermaid/internal/layout"
 	"github.com/zkrebbekx/go-mermaid/internal/render"
 	"github.com/zkrebbekx/go-mermaid/internal/theme"
 )
 
-// Theme selects a built-in color palette for rendering.
+// Theme names a built-in or registered color palette.
 type Theme string
 
 const (
@@ -25,16 +27,25 @@ const (
 // Themes returns the names of all built-in themes.
 func Themes() []string { return theme.Names() }
 
-// Palette is a custom color set for WithCustomTheme.
+// Palette is a set of CSS colors used by WithPalette and WithCustomTheme.
 type Palette = theme.Palette
 
 // WithCustomTheme registers a palette under name and selects it for this
 // render. Subsequent renders can also reference the name via WithTheme.
 func WithCustomTheme(name string, p Palette) Option {
+	p.Series = slices.Clone(p.Series)
 	return func(c *config) {
 		theme.Register(name, p)
 		c.theme = Theme(name)
+		c.palette = &p
 	}
+}
+
+// WithPalette selects p for this render without registering a theme name.
+// The last of WithPalette, WithTheme, and WithCustomTheme selects the palette.
+func WithPalette(p Palette) Option {
+	p.Series = slices.Clone(p.Series)
+	return func(c *config) { c.palette = &p }
 }
 
 // DiagramTypes returns the diagram header keywords this library can render.
@@ -71,6 +82,7 @@ type Option func(*config)
 // mutate it only through Option values.
 type config struct {
 	theme    Theme
+	palette  *Palette
 	fontFace string
 	fontSize float64
 	padding  float64
@@ -105,6 +117,7 @@ func (c config) layout() layout.Options {
 func (c config) render() render.Options {
 	return render.Options{
 		Theme:    string(c.theme),
+		Palette:  c.palette,
 		FontFace: c.fontFace,
 		FontSize: c.fontSize,
 		Padding:  c.padding,
@@ -112,9 +125,12 @@ func (c config) render() render.Options {
 	}
 }
 
-// WithTheme sets the color palette.
+// WithTheme selects the color palette by name.
 func WithTheme(t Theme) Option {
-	return func(c *config) { c.theme = t }
+	return func(c *config) {
+		c.theme = t
+		c.palette = nil
+	}
 }
 
 // WithFont sets the font family and base size (in pixels) for labels.

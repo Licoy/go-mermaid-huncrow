@@ -1,6 +1,7 @@
 package sequence
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls sequence diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -28,7 +30,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(lay *Layout, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	contentW := lay.Width
@@ -160,17 +162,18 @@ func writeFrame(b *strings.Builder, f *Frame, lay *Layout, pal theme.Palette, o 
 	top := rowY(lay, f.StartRow) - 16
 	bot := rowY(lay, f.EndRow) + 14
 
-	fill := "none"
+	fill := cmp.Or(pal.GroupFill, "none")
 	if f.Color != "" {
-		fill = f.Color
+		fill = svgutil.Esc(f.Color)
 	}
+	stroke := cmp.Or(pal.GroupStroke, pal.NodeStroke)
 	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.15" stroke="%s" stroke-dasharray="2,2"/>`,
-		svgutil.Num(x), svgutil.Num(top), svgutil.Num(w), svgutil.Num(bot-top), svgutil.Esc(fill), pal.NodeStroke)
+		svgutil.Num(x), svgutil.Num(top), svgutil.Num(w), svgutil.Num(bot-top), fill, stroke)
 	b.WriteByte('\n')
 
 	tabW := svgutil.FaceFor(o.FontFace).Width(f.Type, o.FontSize) + 12
 	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s"/>`,
-		svgutil.Num(x), svgutil.Num(top), svgutil.Num(tabW), svgutil.Num(o.FontSize+6), pal.NodeFill, pal.NodeStroke)
+		svgutil.Num(x), svgutil.Num(top), svgutil.Num(tabW), svgutil.Num(o.FontSize+6), cmp.Or(pal.GroupFill, pal.NodeFill), stroke)
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" font-weight="bold">%s</text>`,
 		svgutil.Num(x+6), svgutil.Num(top+o.FontSize), pal.Text, svgutil.Esc(f.Type))
@@ -184,7 +187,7 @@ func writeFrame(b *strings.Builder, f *Frame, lay *Layout, pal theme.Palette, o 
 	for _, s := range f.Sections {
 		sy := rowY(lay, s.Row) - msgGap/2
 		fmt.Fprintf(b, `    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-dasharray="2,2"/>`,
-			svgutil.Num(x), svgutil.Num(sy), svgutil.Num(x+w), svgutil.Num(sy), pal.NodeStroke)
+			svgutil.Num(x), svgutil.Num(sy), svgutil.Num(x+w), svgutil.Num(sy), stroke)
 		b.WriteByte('\n')
 		if s.Label != "" {
 			fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s">%s</text>`,
@@ -206,7 +209,7 @@ func writeBar(b *strings.Builder, bar *Bar, lay *Layout, pal theme.Palette) {
 		y2 = y1 + msgGap/2
 	}
 	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="8" height="%s" fill="%s" stroke="%s"/>`,
-		svgutil.Num(p.X-4), svgutil.Num(y1), svgutil.Num(y2-y1), pal.NodeFill, pal.NodeStroke)
+		svgutil.Num(p.X-4), svgutil.Num(y1), svgutil.Num(y2-y1), cmp.Or(pal.Accent, pal.NodeFill), pal.NodeStroke)
 	b.WriteByte('\n')
 }
 
@@ -216,10 +219,10 @@ func writeNote(b *strings.Builder, n *Note, lay *Layout, pal theme.Palette, o Re
 	h := o.FontSize + 12
 	y := n.Y - h/2
 	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s"/>`,
-		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), "#FFF5AD", pal.NodeStroke)
+		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), cmp.Or(pal.NoteFill, "#FFF5AD"), cmp.Or(pal.NoteStroke, pal.NodeStroke))
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-		svgutil.Num(x+w/2), svgutil.Num(y+h/2+o.FontSize*0.35), pal.Text, svgutil.Esc(n.Text))
+		svgutil.Num(x+w/2), svgutil.Num(y+h/2+o.FontSize*0.35), cmp.Or(pal.NoteText, pal.Text), svgutil.Esc(n.Text))
 	b.WriteByte('\n')
 }
 

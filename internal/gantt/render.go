@@ -1,6 +1,7 @@
 package gantt
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 // RenderOptions controls gantt appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -40,7 +42,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -74,11 +76,12 @@ func svg(d *Diagram, o RenderOptions) []byte {
 
 	// Axis: start and end date labels with bounding gridlines.
 	if !minT.IsZero() {
+		dateColor := cmp.Or(pal.TextMuted, pal.Text)
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s">%s</text>`,
-			svgutil.Num(chartLeft), svgutil.Num(chartTop-6), pal.Text, svgutil.Esc(minT.Format("2006-01-02")))
+			svgutil.Num(chartLeft), svgutil.Num(chartTop-6), dateColor, svgutil.Esc(minT.Format("2006-01-02")))
 		b.WriteByte('\n')
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="end">%s</text>`,
-			svgutil.Num(chartLeft+chartW), svgutil.Num(chartTop-6), pal.Text, svgutil.Esc(maxT.Format("2006-01-02")))
+			svgutil.Num(chartLeft+chartW), svgutil.Num(chartTop-6), dateColor, svgutil.Esc(maxT.Format("2006-01-02")))
 		b.WriteByte('\n')
 	}
 	fmt.Fprintf(&b, `  <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s"/>`,
@@ -93,7 +96,6 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	for i, t := range d.Tasks {
 		y := chartTop + float64(i)*rowH + 3
 		bh := rowH - 6
-		color := sectionColors[sectionIndex[t.Section]%len(sectionColors)]
 
 		// Task name in the left gutter.
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s">%s</text>`,
@@ -107,6 +109,11 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		bw := x2 - x1
 		if bw < 2 {
 			bw = 2
+		}
+		si := sectionIndex[t.Section]
+		color := pal.SeriesColor(si, sectionColors[si%len(sectionColors)])
+		if t.Milestone {
+			color = cmp.Or(pal.Accent, color)
 		}
 		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" rx="3" fill="%s" stroke="%s"/>`,
 			svgutil.Num(x1), svgutil.Num(y), svgutil.Num(bw), svgutil.Num(bh), color, pal.NodeStroke)

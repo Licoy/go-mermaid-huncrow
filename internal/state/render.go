@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 // RenderOptions controls state diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -150,7 +152,7 @@ func noteBox(n *Note, g *domain.Graph, face svgutil.Face, fontSize float64) (x, 
 }
 
 func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	face := svgutil.FaceFor(o.FontFace)
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
@@ -213,20 +215,21 @@ func writeState(b *strings.Builder, s *State, n *domain.Node, pal theme.Palette,
 		return
 	}
 	c := n.Center()
+	accent := cmp.Or(pal.Accent, pal.Edge)
 	switch {
 	case s.Start:
 		fmt.Fprintf(b, `    <circle cx="%s" cy="%s" r="7" fill="%s"/>`,
-			svgutil.Num(c.X), svgutil.Num(c.Y), pal.Edge)
+			svgutil.Num(c.X), svgutil.Num(c.Y), accent)
 		b.WriteByte('\n')
 	case s.End:
 		fmt.Fprintf(b, `    <circle cx="%s" cy="%s" r="8" fill="%s" stroke="%s"/>`,
-			svgutil.Num(c.X), svgutil.Num(c.Y), pal.Background, pal.Edge)
+			svgutil.Num(c.X), svgutil.Num(c.Y), pal.Background, accent)
 		fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="4" fill="%s"/>`,
-			svgutil.Num(c.X), svgutil.Num(c.Y), pal.Edge)
+			svgutil.Num(c.X), svgutil.Num(c.Y), accent)
 		b.WriteByte('\n')
 	case s.Kind == KindFork || s.Kind == KindJoin:
 		fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="%s"/>`,
-			svgutil.Num(n.Pos.X), svgutil.Num(n.Pos.Y), svgutil.Num(n.Size.W), svgutil.Num(n.Size.H), pal.Edge)
+			svgutil.Num(n.Pos.X), svgutil.Num(n.Pos.Y), svgutil.Num(n.Size.W), svgutil.Num(n.Size.H), accent)
 		b.WriteByte('\n')
 	case s.Kind == KindChoice:
 		x, y, w, h := n.Pos.X, n.Pos.Y, n.Size.W, n.Size.H
@@ -251,8 +254,8 @@ func writeCluster(b *strings.Builder, c *Composite, d *Diagram, g *domain.Graph,
 	if !ok {
 		return
 	}
-	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="none" stroke="%s" stroke-dasharray="4,3" rx="6"/>`,
-		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), pal.NodeStroke)
+	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-dasharray="4,3" rx="6"/>`,
+		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), cmp.Or(pal.GroupFill, "none"), cmp.Or(pal.GroupStroke, pal.NodeStroke))
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s">%s</text>`,
 		svgutil.Num(x+6), svgutil.Num(y+o.FontSize), pal.Text, svgutil.Esc(c.Label))
@@ -265,11 +268,11 @@ func writeNote(b *strings.Builder, n *Note, g *domain.Graph, pal theme.Palette, 
 	if !ok {
 		return
 	}
-	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="#FFF5AD" stroke="%s"/>`,
-		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), pal.NodeStroke)
+	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s"/>`,
+		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), cmp.Or(pal.NoteFill, "#FFF5AD"), cmp.Or(pal.NoteStroke, pal.NodeStroke))
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-		svgutil.Num(x+w/2), svgutil.Num(y+h/2+o.FontSize*0.35), pal.Text, svgutil.Esc(n.Text))
+		svgutil.Num(x+w/2), svgutil.Num(y+h/2+o.FontSize*0.35), cmp.Or(pal.NoteText, pal.Text), svgutil.Esc(n.Text))
 	b.WriteByte('\n')
 }
 

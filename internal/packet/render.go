@@ -1,6 +1,7 @@
 package packet
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls packet diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -34,7 +36,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -66,7 +68,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	// Bit-index ruler across the top row.
 	for i := 0; i < bitsPerRow; i += 8 {
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%d</text>`,
-			svgutil.Num(left+float64(i)*bitW+bitW/2), svgutil.Num(top-3), pal.Text, svgutil.Num(o.FontSize*0.7), i)
+			svgutil.Num(left+float64(i)*bitW+bitW/2), svgutil.Num(top-3), cmp.Or(pal.TextMuted, pal.Text), svgutil.Num(o.FontSize*0.7), i)
 		b.WriteByte('\n')
 	}
 

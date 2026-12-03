@@ -11,6 +11,7 @@ import (
 // RenderOptions controls sankey appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -46,7 +47,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -100,7 +101,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		x0 := s.x + nodeW
 		x1 := t.x
 		mx := (x0 + x1) / 2
-		color := nodeColors[s.colorIdx%len(nodeColors)]
+		color := pal.SeriesColor(s.colorIdx, nodeColors[s.colorIdx%len(nodeColors)])
 		fmt.Fprintf(&b, `  <path d="M%s,%s C%s,%s %s,%s %s,%s L%s,%s C%s,%s %s,%s %s,%s Z" fill="%s" fill-opacity="0.4"/>`,
 			svgutil.Num(x0), svgutil.Num(sy), svgutil.Num(mx), svgutil.Num(sy), svgutil.Num(mx), svgutil.Num(ty), svgutil.Num(x1), svgutil.Num(ty),
 			svgutil.Num(x1), svgutil.Num(ty+thick), svgutil.Num(mx), svgutil.Num(ty+thick), svgutil.Num(mx), svgutil.Num(sy+thick), svgutil.Num(x0), svgutil.Num(sy+thick),
@@ -110,7 +111,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 
 	// Node bars and labels.
 	for _, n := range nodes {
-		color := nodeColors[n.colorIdx%len(nodeColors)]
+		color := pal.SeriesColor(n.colorIdx, nodeColors[n.colorIdx%len(nodeColors)])
 		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>`,
 			svgutil.Num(n.x), svgutil.Num(n.yTop), svgutil.Num(nodeW), svgutil.Num(n.h), color)
 		b.WriteByte('\n')

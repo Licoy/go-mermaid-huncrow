@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls timeline appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -39,7 +41,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	periods := d.Periods()
@@ -75,6 +77,10 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	b.WriteByte('\n')
 
 	// Section bands across their periods.
+	sectionStroke := ""
+	if pal.GroupStroke != "" {
+		sectionStroke = fmt.Sprintf(` stroke="%s"`, pal.GroupStroke)
+	}
 	idx := 0
 	for si, sec := range d.Sections {
 		if len(sec.Periods) == 0 {
@@ -82,13 +88,13 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		}
 		x := pad + float64(idx)*colW
 		bw := float64(len(sec.Periods)) * colW
-		color := sectionColors[si%len(sectionColors)]
-		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.3"/>`,
-			svgutil.Num(x), svgutil.Num(bandY), svgutil.Num(bw), svgutil.Num(bandH), color)
+		color := pal.SeriesColor(si, cmp.Or(pal.GroupFill, sectionColors[si%len(sectionColors)]))
+		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.3"%s/>`,
+			svgutil.Num(x), svgutil.Num(bandY), svgutil.Num(bw), svgutil.Num(bandH), color, sectionStroke)
 		b.WriteByte('\n')
 		if sec.Name != "" {
 			fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-				svgutil.Num(x+bw/2), svgutil.Num(bandY+bandH*0.7), pal.Text, svgutil.Esc(sec.Name))
+				svgutil.Num(x+bw/2), svgutil.Num(bandY+bandH*0.7), cmp.Or(pal.OnSeries, pal.Text), svgutil.Esc(sec.Name))
 			b.WriteByte('\n')
 		}
 		idx += len(sec.Periods)
@@ -98,7 +104,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	for i, p := range periods {
 		cx := pad + float64(i)*colW + colW/2
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle" font-weight="bold">%s</text>`,
-			svgutil.Num(cx), svgutil.Num(periodY+o.FontSize), pal.Text, svgutil.Esc(p.Time))
+			svgutil.Num(cx), svgutil.Num(periodY+o.FontSize), cmp.Or(pal.TextMuted, pal.Text), svgutil.Esc(p.Time))
 		b.WriteByte('\n')
 		fmt.Fprintf(&b, `  <circle cx="%s" cy="%s" r="5" fill="%s" stroke="%s"/>`,
 			svgutil.Num(cx), svgutil.Num(axisY), pal.NodeFill, pal.NodeStroke)

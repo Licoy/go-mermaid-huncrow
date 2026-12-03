@@ -1,6 +1,7 @@
 package git
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls gitGraph appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -37,7 +39,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -54,7 +56,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 
 	cx := func(order int) float64 { return originX + float64(order)*commitGap }
 	cy := func(lane int) float64 { return originY + float64(lane)*laneH }
-	colorOf := func(lane int) string { return branchColors[lane%len(branchColors)] }
+	colorOf := func(lane int) string { return pal.SeriesColor(lane, branchColors[lane%len(branchColors)]) }
 
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s" font-family="%s" font-size="%s">`,
@@ -80,7 +82,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 			svgutil.Num(originX), svgutil.Num(y), svgutil.Num(end), svgutil.Num(y), colorOf(br.Lane))
 		b.WriteByte('\n')
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="end">%s</text>`,
-			svgutil.Num(originX-12), svgutil.Num(y+o.FontSize*0.35), pal.Text, svgutil.Esc(br.Name))
+			svgutil.Num(originX-12), svgutil.Num(y+o.FontSize*0.35), cmp.Or(pal.TextMuted, pal.Text), svgutil.Esc(br.Name))
 		b.WriteByte('\n')
 	}
 

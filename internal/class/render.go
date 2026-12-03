@@ -1,6 +1,7 @@
 package class
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -14,6 +15,7 @@ import (
 // RenderOptions controls class diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -88,7 +90,7 @@ func namespaceBox(ns *Namespace, g *domain.Graph, fontSize float64) (x, y, w, h 
 }
 
 func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -147,7 +149,7 @@ func writeClass(b *strings.Builder, c *Class, n *domain.Node, pal theme.Palette,
 	nameY := y + o.FontSize
 	if c.Annotation != "" {
 		fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-			svgutil.Num(x+w/2), svgutil.Num(nameY), pal.Text, svgutil.Esc("«"+c.Annotation+"»"))
+			svgutil.Num(x+w/2), svgutil.Num(nameY), cmp.Or(pal.TextMuted, pal.Text), svgutil.Esc("«"+c.Annotation+"»"))
 		b.WriteByte('\n')
 		nameY += o.FontSize + 2
 		header += o.FontSize + 2
@@ -306,7 +308,7 @@ func writeCardinality(b *strings.Builder, card string, tip, next domain.Point, p
 	x := tip.X + dx*(cardGap+10) - dy*9
 	y := tip.Y + dy*(cardGap+10) + dx*9 + o.FontSize*0.35
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%s</text>`,
-		svgutil.Num(x), svgutil.Num(y), pal.Text, svgutil.Num(o.FontSize-2), svgutil.Esc(card))
+		svgutil.Num(x), svgutil.Num(y), cmp.Or(pal.TextMuted, pal.Text), svgutil.Num(o.FontSize-2), svgutil.Esc(card))
 	b.WriteByte('\n')
 }
 
@@ -316,8 +318,8 @@ func writeNamespace(b *strings.Builder, ns *Namespace, g *domain.Graph, pal them
 	if !ok {
 		return
 	}
-	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="none" stroke="%s" stroke-dasharray="4,3" rx="6"/>`,
-		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), pal.NodeStroke)
+	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-dasharray="4,3" rx="6"/>`,
+		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), cmp.Or(pal.GroupFill, "none"), cmp.Or(pal.GroupStroke, pal.NodeStroke))
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s">%s</text>`,
 		svgutil.Num(x+6), svgutil.Num(y+o.FontSize), pal.Text, svgutil.Esc(ns.Name))

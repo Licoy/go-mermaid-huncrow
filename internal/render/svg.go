@@ -3,6 +3,7 @@
 package render
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -16,6 +17,7 @@ import (
 // Options controls SVG appearance.
 type Options struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -49,7 +51,7 @@ func writeTitle(b *strings.Builder, title string, x, y float64, pal theme.Palett
 
 // SVG renders a laid-out graph to an SVG document.
 func SVG(res *layout.Result, opts Options) ([]byte, error) {
-	pal := theme.For(opts.Theme)
+	pal := theme.Resolve(opts.Theme, opts.Palette)
 	pad := opts.Padding
 	titleH := svgutil.TitleHeight(opts.Title, opts.FontSize)
 
@@ -130,7 +132,7 @@ func writeEdge(b *strings.Builder, e *domain.Edge, pal theme.Palette, curved boo
 	// A linkStyle directive overrides the colour, width and dash pattern.
 	if st := e.Style; st != nil {
 		if st.Stroke != "" {
-			stroke = st.Stroke
+			stroke = esc(st.Stroke)
 		}
 		if st.StrokeWidth != "" {
 			width = st.StrokeWidth
@@ -144,7 +146,7 @@ func writeEdge(b *strings.Builder, e *domain.Edge, pal theme.Palette, curved boo
 		marker = ""
 	}
 	fmt.Fprintf(b, `    <path d="%s" fill="none" stroke="%s" stroke-width="%s"%s%s/>`,
-		strings.TrimSpace(d.String()), esc(stroke), width, dash, marker)
+		strings.TrimSpace(d.String()), stroke, width, dash, marker)
 	b.WriteByte('\n')
 
 	if e.Label != "" {
@@ -225,8 +227,8 @@ func writeSubgraph(b *strings.Builder, sg *domain.Subgraph, g *domain.Graph, pal
 	if !ok {
 		return
 	}
-	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="none" stroke="%s" stroke-dasharray="4,3" rx="4"/>`,
-		num(x), num(y), num(w), num(h), pal.NodeStroke)
+	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-dasharray="4,3" rx="4"/>`,
+		num(x), num(y), num(w), num(h), cmp.Or(pal.GroupFill, "none"), cmp.Or(pal.GroupStroke, pal.NodeStroke))
 	b.WriteByte('\n')
 	if sg.Title != "" {
 		fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s">%s</text>`,
@@ -245,13 +247,13 @@ func writeNode(b *strings.Builder, n *domain.Node, pal theme.Palette, opts Optio
 	extra := ""
 	if n.Style != nil {
 		if n.Style.Fill != "" {
-			fill = n.Style.Fill
+			fill = esc(n.Style.Fill)
 		}
 		if n.Style.Stroke != "" {
-			stroke = n.Style.Stroke
+			stroke = esc(n.Style.Stroke)
 		}
 		if n.Style.Color != "" {
-			textColor = n.Style.Color
+			textColor = esc(n.Style.Color)
 		}
 		if n.Style.StrokeWidth != "" {
 			extra += fmt.Sprintf(` stroke-width="%s"`, esc(n.Style.StrokeWidth))

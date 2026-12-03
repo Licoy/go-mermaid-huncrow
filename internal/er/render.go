@@ -1,6 +1,7 @@
 package er
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -14,6 +15,7 @@ import (
 // RenderOptions controls ER diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -50,7 +52,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	w := res.Width + pad*2
@@ -228,6 +230,6 @@ func writeCard(b *strings.Builder, card string, tip, next domain.Point, pal them
 	x := tip.X - dx*22 - dy*8
 	y := tip.Y - dy*22 + dx*8 + fontSize*0.35
 	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%s</text>`,
-		svgutil.Num(x), svgutil.Num(y), pal.Text, svgutil.Num(fontSize-2), svgutil.Esc(card))
+		svgutil.Num(x), svgutil.Num(y), cmp.Or(pal.TextMuted, pal.Text), svgutil.Num(fontSize-2), svgutil.Esc(card))
 	b.WriteByte('\n')
 }

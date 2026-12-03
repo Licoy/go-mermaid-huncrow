@@ -1,6 +1,7 @@
 package journey
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls journey diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -43,7 +45,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	tasks := d.Tasks()
@@ -72,6 +74,10 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	}
 
 	// Section bands across their task columns.
+	sectionStroke := ""
+	if pal.GroupStroke != "" {
+		sectionStroke = fmt.Sprintf(` stroke="%s"`, pal.GroupStroke)
+	}
 	idx := 0
 	for si, sec := range d.Sections {
 		if len(sec.Tasks) == 0 {
@@ -79,9 +85,9 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		}
 		x := pad + float64(idx)*colW
 		bw := float64(len(sec.Tasks)) * colW
-		band := scoreColors[(si%5)+1]
-		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.25"/>`,
-			svgutil.Num(x), svgutil.Num(pad+titleH), svgutil.Num(bw), svgutil.Num(bandH), band)
+		band := cmp.Or(pal.GroupFill, pal.SeriesColor(si, scoreColors[(si%5)+1]))
+		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.25"%s/>`,
+			svgutil.Num(x), svgutil.Num(pad+titleH), svgutil.Num(bw), svgutil.Num(bandH), band, sectionStroke)
 		b.WriteByte('\n')
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
 			svgutil.Num(x+bw/2), svgutil.Num(pad+titleH+bandH*0.7), pal.Text, svgutil.Esc(sec.Name))
@@ -108,8 +114,9 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	for i, t := range tasks {
 		x := pad + float64(i)*colW + colW/2
 		y := yFor(t.Score)
+		score := clamp(t.Score, 1, 5)
 		fmt.Fprintf(&b, `  <circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s"/>`,
-			svgutil.Num(x), svgutil.Num(y), svgutil.Num(pointR), scoreColors[clamp(t.Score, 1, 5)], pal.NodeStroke)
+			svgutil.Num(x), svgutil.Num(y), svgutil.Num(pointR), pal.SeriesColor(score-1, scoreColors[score]), pal.NodeStroke)
 		b.WriteByte('\n')
 		ly := chartTop + chartH + o.FontSize
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
@@ -117,7 +124,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		b.WriteByte('\n')
 		if len(t.Actors) > 0 {
 			fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%s</text>`,
-				svgutil.Num(x), svgutil.Num(ly+o.FontSize), pal.Text, svgutil.Num(o.FontSize*0.8),
+				svgutil.Num(x), svgutil.Num(ly+o.FontSize), cmp.Or(pal.TextMuted, pal.Text), svgutil.Num(o.FontSize*0.8),
 				svgutil.Esc(strings.Join(t.Actors, ", ")))
 			b.WriteByte('\n')
 		}

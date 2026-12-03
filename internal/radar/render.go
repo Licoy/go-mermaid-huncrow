@@ -1,6 +1,7 @@
 package radar
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -12,6 +13,7 @@ import (
 // RenderOptions controls radar appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -38,7 +40,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -83,6 +85,7 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	}
 
 	// Spokes and axis labels.
+	labelColor := cmp.Or(pal.TextMuted, pal.Text)
 	for i, ax := range d.Axes {
 		x, y := point(i, 1)
 		fmt.Fprintf(&b, `  <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity="0.4"/>`,
@@ -90,13 +93,13 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		b.WriteByte('\n')
 		lx, ly := point(i, 1.12)
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-			svgutil.Num(lx), svgutil.Num(ly), pal.Text, svgutil.Esc(ax))
+			svgutil.Num(lx), svgutil.Num(ly), labelColor, svgutil.Esc(ax))
 		b.WriteByte('\n')
 	}
 
 	// Curves.
 	for ci, c := range d.Curves {
-		color := curveColors[ci%len(curveColors)]
+		color := pal.SeriesColor(ci, curveColors[ci%len(curveColors)])
 		var poly strings.Builder
 		for i := 0; i < n; i++ {
 			v := 0.0
@@ -117,12 +120,12 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	// Legend.
 	for ci, c := range d.Curves {
 		ly := pad + titleH + float64(ci)*(o.FontSize+6)
-		color := curveColors[ci%len(curveColors)]
+		color := pal.SeriesColor(ci, curveColors[ci%len(curveColors)])
 		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>`,
 			svgutil.Num(pad), svgutil.Num(ly), svgutil.Num(o.FontSize), svgutil.Num(o.FontSize), color)
 		b.WriteByte('\n')
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s">%s</text>`,
-			svgutil.Num(pad+o.FontSize+5), svgutil.Num(ly+o.FontSize*0.85), pal.Text, svgutil.Esc(c.Name))
+			svgutil.Num(pad+o.FontSize+5), svgutil.Num(ly+o.FontSize*0.85), labelColor, svgutil.Esc(c.Name))
 		b.WriteByte('\n')
 	}
 

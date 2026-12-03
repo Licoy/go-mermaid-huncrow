@@ -1,6 +1,7 @@
 package mindmap
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls mindmap appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -32,7 +34,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -74,16 +76,20 @@ func svg(d *Diagram, o RenderOptions) []byte {
 		b.WriteByte('\n')
 	}
 
-	writeEdges(&b, d.Root, o, pal)
-	writeNodes(&b, d.Root, o, pal)
+	writeEdges(&b, d.Root, o, pal, -1)
+	writeNodes(&b, d.Root, o, pal, -1)
 
 	b.WriteString("</svg>\n")
 	return []byte(b.String())
 }
 
-func writeEdges(b *strings.Builder, n *Node, o RenderOptions, pal theme.Palette) {
+func writeEdges(b *strings.Builder, n *Node, o RenderOptions, pal theme.Palette, branch int) {
 	nw := nodeWidth(n, svgutil.FaceFor(o.FontFace), o.FontSize)
-	for _, c := range n.Children {
+	for i, c := range n.Children {
+		childBranch := branch
+		if branch < 0 {
+			childBranch = i
+		}
 		x1 := n.X + nw
 		y1 := n.Y + rowH/2
 		x2 := c.X
@@ -91,22 +97,33 @@ func writeEdges(b *strings.Builder, n *Node, o RenderOptions, pal theme.Palette)
 		mx := (x1 + x2) / 2
 		fmt.Fprintf(b, `  <path d="M%s,%s C%s,%s %s,%s %s,%s" fill="none" stroke="%s"/>`,
 			svgutil.Num(x1), svgutil.Num(y1), svgutil.Num(mx), svgutil.Num(y1),
-			svgutil.Num(mx), svgutil.Num(y2), svgutil.Num(x2), svgutil.Num(y2), pal.Edge)
+			svgutil.Num(mx), svgutil.Num(y2), svgutil.Num(x2), svgutil.Num(y2), pal.SeriesColor(childBranch, pal.Edge))
 		b.WriteByte('\n')
-		writeEdges(b, c, o, pal)
+		writeEdges(b, c, o, pal, childBranch)
 	}
 }
 
-func writeNodes(b *strings.Builder, n *Node, o RenderOptions, pal theme.Palette) {
+func writeNodes(b *strings.Builder, n *Node, o RenderOptions, pal theme.Palette, branch int) {
 	nw := nodeWidth(n, svgutil.FaceFor(o.FontFace), o.FontSize)
+	fill, textColor := pal.NodeFill, pal.Text
+	if branch >= 0 {
+		if series := pal.SeriesColor(branch, ""); series != "" {
+			fill = series
+			textColor = cmp.Or(pal.OnSeries, pal.Text)
+		}
+	}
 	fmt.Fprintf(b, `  <rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" stroke="%s"/>`,
-		svgutil.Num(n.X), svgutil.Num(n.Y), svgutil.Num(nw), svgutil.Num(rowH-8), svgutil.Num((rowH-8)/2), pal.NodeFill, pal.NodeStroke)
+		svgutil.Num(n.X), svgutil.Num(n.Y), svgutil.Num(nw), svgutil.Num(rowH-8), svgutil.Num((rowH-8)/2), fill, pal.NodeStroke)
 	b.WriteByte('\n')
 	fmt.Fprintf(b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-		svgutil.Num(n.X+nw/2), svgutil.Num(n.Y+(rowH-8)/2+o.FontSize*0.35), pal.Text, svgutil.Esc(n.Text))
+		svgutil.Num(n.X+nw/2), svgutil.Num(n.Y+(rowH-8)/2+o.FontSize*0.35), textColor, svgutil.Esc(n.Text))
 	b.WriteByte('\n')
-	for _, c := range n.Children {
-		writeNodes(b, c, o, pal)
+	for i, c := range n.Children {
+		childBranch := branch
+		if branch < 0 {
+			childBranch = i
+		}
+		writeNodes(b, c, o, pal, childBranch)
 	}
 }
 

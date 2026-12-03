@@ -1,6 +1,7 @@
 package xychart
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls xychart appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -38,7 +40,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -87,10 +89,11 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	}
 
 	// The y-axis title, read by the parser and previously never drawn.
+	axisColor := cmp.Or(pal.TextMuted, pal.Text)
 	if d.YLabel != "" {
 		cx, cy := pad+o.FontSize, (top+bottom)/2
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle" transform="rotate(-90 %s %s)">%s</text>`,
-			svgutil.Num(cx), svgutil.Num(cy), pal.Text,
+			svgutil.Num(cx), svgutil.Num(cy), axisColor,
 			svgutil.Num(cx), svgutil.Num(cy), svgutil.Esc(d.YLabel))
 		b.WriteByte('\n')
 	}
@@ -102,23 +105,24 @@ func svg(d *Diagram, o RenderOptions) []byte {
 	b.WriteByte('\n')
 	// y min/max labels.
 	fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="end">%s</text>`,
-		svgutil.Num(left-6), svgutil.Num(bottom), pal.Text, svgutil.Esc(trimNum(lo)))
+		svgutil.Num(left-6), svgutil.Num(bottom), axisColor, svgutil.Esc(trimNum(lo)))
 	b.WriteByte('\n')
 	fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="end">%s</text>`,
-		svgutil.Num(left-6), svgutil.Num(top+o.FontSize), pal.Text, svgutil.Esc(trimNum(hi)))
+		svgutil.Num(left-6), svgutil.Num(top+o.FontSize), axisColor, svgutil.Esc(trimNum(hi)))
 	b.WriteByte('\n')
 
 	// x category labels.
 	for i, c := range d.XCats {
 		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle">%s</text>`,
-			svgutil.Num(left+band*(float64(i)+0.5)), svgutil.Num(bottom+o.FontSize+4), pal.Text, svgutil.Esc(c))
+			svgutil.Num(left+band*(float64(i)+0.5)), svgutil.Num(bottom+o.FontSize+4), axisColor, svgutil.Esc(c))
 		b.WriteByte('\n')
 	}
 
 	// Bars: group bar-series within each band.
 	barSeries := filter(d.Series, "bar")
 	for bi, s := range barSeries {
-		color := seriesColors[seriesIdx(d, s)%len(seriesColors)]
+		si := seriesIdx(d, s)
+		color := pal.SeriesColor(si, seriesColors[si%len(seriesColors)])
 		bw := band * 0.7 / float64(len(barSeries))
 		for i, v := range s.Values {
 			x := left + band*float64(i) + band*0.15 + float64(bi)*bw
@@ -131,7 +135,8 @@ func svg(d *Diagram, o RenderOptions) []byte {
 
 	// Lines.
 	for _, s := range filter(d.Series, "line") {
-		color := seriesColors[seriesIdx(d, s)%len(seriesColors)]
+		si := seriesIdx(d, s)
+		color := pal.SeriesColor(si, seriesColors[si%len(seriesColors)])
 		var p strings.Builder
 		for i, v := range s.Values {
 			cmd := "L"

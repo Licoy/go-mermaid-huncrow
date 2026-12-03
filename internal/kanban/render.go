@@ -1,6 +1,7 @@
 package kanban
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 // RenderOptions controls kanban appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -37,7 +39,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 
@@ -66,12 +68,12 @@ func svg(d *Diagram, o RenderOptions) []byte {
 
 	for ci, col := range d.Columns {
 		x := pad + float64(ci)*(colW+colGap)
-		color := columnColors[ci%len(columnColors)]
+		color := pal.SeriesColor(ci, columnColors[ci%len(columnColors)])
 		fmt.Fprintf(&b, `  <rect x="%s" y="%s" width="%s" height="%s" rx="4" fill="%s"/>`,
 			svgutil.Num(x), svgutil.Num(top), svgutil.Num(colW), svgutil.Num(headerH), color)
 		b.WriteByte('\n')
-		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="#ffffff" text-anchor="middle" font-weight="bold">%s</text>`,
-			svgutil.Num(x+colW/2), svgutil.Num(top+headerH*0.66), svgutil.Esc(col.Title))
+		fmt.Fprintf(&b, `  <text x="%s" y="%s" fill="%s" text-anchor="middle" font-weight="bold">%s</text>`,
+			svgutil.Num(x+colW/2), svgutil.Num(top+headerH*0.66), cmp.Or(pal.OnSeries, "#ffffff"), svgutil.Esc(col.Title))
 		b.WriteByte('\n')
 		cy := top + headerH + 8
 		for _, card := range col.Cards {

@@ -1,6 +1,7 @@
 package c4
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 // RenderOptions controls C4 appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -20,17 +22,17 @@ type RenderOptions struct {
 }
 
 // kindFill maps an element kind to a fill color.
-func kindFill(kind string) string {
+func kindFill(kind string, pal theme.Palette) string {
 	switch {
 	case strings.HasPrefix(kind, "Person"):
 		if strings.Contains(kind, "_Ext") {
-			return "#686868"
+			return pal.SeriesColor(1, "#686868")
 		}
-		return "#08427b"
+		return pal.SeriesColor(0, "#08427b")
 	case strings.Contains(kind, "_Ext"):
-		return "#999999"
+		return pal.SeriesColor(2, "#999999")
 	default:
-		return "#1168bd"
+		return pal.SeriesColor(3, "#1168bd")
 	}
 }
 
@@ -58,7 +60,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	w := res.Width + pad*2
@@ -84,19 +86,19 @@ func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byt
 		writeRel(&b, r, g.Edges[i], pal, o)
 	}
 	for _, e := range d.Elements {
-		writeElement(&b, e, g.NodeByID(e.ID), o)
+		writeElement(&b, e, g.NodeByID(e.ID), pal, o)
 	}
 
 	b.WriteString("  </g>\n</svg>\n")
 	return []byte(b.String())
 }
 
-func writeElement(b *strings.Builder, e *Element, n *domain.Node, o RenderOptions) {
+func writeElement(b *strings.Builder, e *Element, n *domain.Node, pal theme.Palette, o RenderOptions) {
 	if n == nil {
 		return
 	}
 	x, y, w, h := n.Pos.X, n.Pos.Y, n.Size.W, n.Size.H
-	fill := kindFill(e.Kind)
+	fill := kindFill(e.Kind, pal)
 	rx := 4.0
 	if strings.HasPrefix(e.Kind, "Person") {
 		rx = 16
@@ -104,16 +106,16 @@ func writeElement(b *strings.Builder, e *Element, n *domain.Node, o RenderOption
 	fmt.Fprintf(b, `    <rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" stroke="%s"/>`,
 		svgutil.Num(x), svgutil.Num(y), svgutil.Num(w), svgutil.Num(h), svgutil.Num(rx), fill, fill)
 	b.WriteByte('\n')
-	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="#ffffff" text-anchor="middle" font-weight="bold">%s</text>`,
-		svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize+4), svgutil.Esc(e.Label))
+	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-weight="bold">%s</text>`,
+		svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize+4), cmp.Or(pal.OnSeries, "#ffffff"), svgutil.Esc(e.Label))
 	b.WriteByte('\n')
-	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="#e6e6e6" text-anchor="middle" font-size="%s">[%s]</text>`,
-		svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize*2), svgutil.Num(o.FontSize*0.8), svgutil.Esc(kindShort(e.Kind)))
+	fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">[%s]</text>`,
+		svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize*2), cmp.Or(pal.OnSeries, "#e6e6e6"), svgutil.Num(o.FontSize*0.8), svgutil.Esc(kindShort(e.Kind)))
 	b.WriteByte('\n')
 	if e.Descr != "" {
 		for j, ln := range svgutil.SplitLines(wrapText(e.Descr, 26)) {
-			fmt.Fprintf(b, `    <text x="%s" y="%s" fill="#f0f0f0" text-anchor="middle" font-size="%s">%s</text>`,
-				svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize*3+float64(j)*(o.FontSize)), svgutil.Num(o.FontSize*0.8), svgutil.Esc(ln))
+			fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%s</text>`,
+				svgutil.Num(x+w/2), svgutil.Num(y+o.FontSize*3+float64(j)*(o.FontSize)), cmp.Or(pal.OnSeries, "#f0f0f0"), svgutil.Num(o.FontSize*0.8), svgutil.Esc(ln))
 			b.WriteByte('\n')
 		}
 	}
@@ -137,7 +139,7 @@ func writeRel(b *strings.Builder, r *Rel, e *domain.Edge, pal theme.Palette, o R
 	if r.Tech != "" {
 		mid := e.LabelPos
 		fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle" font-size="%s">%s</text>`,
-			svgutil.Num(mid.X), svgutil.Num(mid.Y+o.FontSize), pal.Text,
+			svgutil.Num(mid.X), svgutil.Num(mid.Y+o.FontSize), cmp.Or(pal.TextMuted, pal.Text),
 			svgutil.Num(o.FontSize-2), svgutil.Esc("["+r.Tech+"]"))
 		b.WriteByte('\n')
 	}

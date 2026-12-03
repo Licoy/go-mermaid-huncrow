@@ -1,6 +1,7 @@
 package requirement
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 // RenderOptions controls requirement diagram appearance.
 type RenderOptions struct {
 	Theme    string
+	Palette  *theme.Palette
 	FontFace string
 	FontSize float64
 	Padding  float64
@@ -43,7 +45,7 @@ func Render(src string, o RenderOptions) ([]byte, error) {
 }
 
 func svg(d *Diagram, g *domain.Graph, res *layout.Result, o RenderOptions) []byte {
-	pal := theme.For(o.Theme)
+	pal := theme.Resolve(o.Theme, o.Palette)
 	pad := o.Padding
 	titleH := svgutil.TitleHeight(o.Title, o.FontSize)
 	w := res.Width + pad*2
@@ -151,11 +153,15 @@ func writeNode(b *strings.Builder, n *Node, dn *domain.Node, pal theme.Palette, 
 	cy := y + o.FontSize + 2
 	for i, r := range rows(n) {
 		weight := ""
+		textColor := pal.Text
+		if i == 0 {
+			textColor = cmp.Or(pal.TextMuted, pal.Text)
+		}
 		if i == 1 {
 			weight = ` font-weight="bold"`
 		}
 		fmt.Fprintf(b, `    <text x="%s" y="%s" fill="%s" text-anchor="middle"%s>%s</text>`,
-			svgutil.Num(x+w/2), svgutil.Num(cy), pal.Text, weight, svgutil.Esc(r))
+			svgutil.Num(x+w/2), svgutil.Num(cy), textColor, weight, svgutil.Esc(r))
 		b.WriteByte('\n')
 		cy += o.FontSize + 2
 	}

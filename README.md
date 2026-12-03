@@ -177,9 +177,32 @@ Flowchart extras: curved edges (`WithCurvedEdges`), clickable nodes
 
 Unsupported types return `ErrUnsupported`. A `---`/`title:` front-matter block
 and `accTitle:`/`accDescr:` (SVG `<title>`/`<desc>`) are honored for all types.
-Themes: `default`, `dark`, `neutral`, `forest`, `base`, plus custom palettes (`WithCustomTheme`). Background is configurable (`WithBackground`, `WithTransparentBackground`).
 
 Rendering is fast — roughly 10–50µs per diagram with no external processes.
+
+### Themes
+
+Use `WithTheme` to select `default`, `dark`, `neutral`, `forest`, or `base`.
+`WithCustomTheme` registers a palette so later renders can use its name.
+For an embedded preview, pass the host application's colors directly with
+`WithPalette` to apply them to a single render.
+
+```go
+svg, err := mermaid.Render(src, mermaid.WithPalette(mermaid.Palette{
+    Background: "#171923",
+    NodeFill:   "#272c3c",
+    NodeStroke: "#8393b5",
+    Text:       "#f4f6fb",
+    Edge:       "#aabbdd",
+    TextMuted:  "#a5afc4",
+    Series:     []string{"#73a9ff", "#55d6a9", "#e9ae67"},
+}))
+```
+
+Optional colors left empty use the renderer's original values. The last of
+`WithTheme`, `WithCustomTheme`, and `WithPalette` selects the palette.
+Use `WithBackground` or `WithTransparentBackground` to control the diagram
+background independently.
 
 ### Flowchart syntax
 
